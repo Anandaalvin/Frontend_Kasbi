@@ -251,7 +251,7 @@ export default function ChatbotUser() {
             <img src={kasbiLogo} alt="KASBI Logo" className="header-logo" />
             <div className="header-text">
               <h1>KASBI Chatbot</h1>
-              <p>BPMP Papua - Kawan Setia Berbagi Informasi</p>
+              <p className="header-subtitle">BPMP Papua - Kawan Setia Berbagi Informasi</p>
             </div>
           </div>
           
@@ -320,7 +320,7 @@ export default function ChatbotUser() {
             <textarea
               ref={textareaRef}
               value={input}
-              placeholder="Tulis pertanyaan Anda tentang BPMP Papua..."
+              placeholder="Tulis pertanyaan Anda..."
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               rows="2"

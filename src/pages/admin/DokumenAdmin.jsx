@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import "../../styles/admin.css";
 import Swal from "sweetalert2"; 
 import { adminService } from "../../services/admin.service"; // Adjust path as needed
@@ -6,6 +6,7 @@ import {
   Upload, 
   FileText, 
   CheckCircle, 
+  XCircle, 
   Search, 
   Trash2,
   Plus,
@@ -15,10 +16,28 @@ import {
   AlertCircle 
 } from "lucide-react";
 
-// Helper to format date
+// --- NEW HELPER: UNIFIED DATE PARSER ---
+const parseDate = (dateString) => {
+  if (!dateString) return null;
+  
+  // 1. Buang bagian mikrodetik (apapun setelah titik) agar aman di semua browser
+  // "2026-02-23T03:41:56.227944" -> "2026-02-23T03:41:56"
+  let safeStr = dateString.replace(" ", "T").split('.')[0];
+  
+  // 2. Tambahkan "Z" jika backend mengirim waktu UTC. 
+  // PENTING: Jika backend sebenarnya sudah mengirim waktu LOKAL (WIB), HAPUS baris di bawah ini!
+  safeStr += "Z"; 
+
+  const dateObj = new Date(safeStr);
+  return isNaN(dateObj.getTime()) ? null : dateObj;
+};
+
+// --- HELPER UNTUK TAMPILAN FORMAT ---
 const formatDate = (dateString) => {
-  if (!dateString) return "-";
-  return new Date(dateString).toLocaleDateString('id-ID', {
+  const dateObj = parseDate(dateString);
+  if (!dateObj) return "-";
+  
+  return dateObj.toLocaleDateString('id-ID', {
     day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
   });
 };
@@ -41,11 +60,12 @@ export default function DokumenAdmin() {
     nama: "" 
   });
 
+  // --- REFS ---
+  const updatingDocsRef = useRef(new Set());
+
   // --- 1. FETCH DOCUMENTS VIA SERVICE ---
   const fetchDocuments = async () => {
     try {
-      // Fetching 100 items to handle client-side filtering/pagination easily
-      // You can adjust offset/limit if you want server-side pagination later
       const result = await adminService.getDocuments(0, 100);
       
       if (result.data && result.data.document_items) { 
@@ -56,7 +76,36 @@ export default function DokumenAdmin() {
           diuploadOleh: doc.user,
           status: doc.document_status,
         }));
+        
         setDokumen(mappedDocs);
+
+        // --- CHECK STUCK PENDING DOCUMENTS ---
+        const now = Date.now();
+        const TEN_MINUTES_MS = 60 * 60 * 1000;
+
+        mappedDocs.forEach(async (doc) => {
+          if (doc.status === 'pending' && !updatingDocsRef.current.has(doc.id)) {
+            
+            // Gunakan parser terpusat yang sudah dibersihkan dari mikrodetik
+            const uploadDateObj = parseDate(doc.tanggalUpload);
+            
+            if (uploadDateObj) {
+              const uploadTime = uploadDateObj.getTime();
+              
+              if ((now - uploadTime) > TEN_MINUTES_MS) {
+                updatingDocsRef.current.add(doc.id);
+                
+                try {
+                  console.log(`Document ${doc.id} is stuck. Forcing status update...`);
+                  await adminService.changeDocumentStatus(doc.id);
+                } catch (error) {
+                  console.error(`Gagal mengupdate status untuk dokumen ${doc.id}:`, error);
+                  updatingDocsRef.current.delete(doc.id);
+                }
+              }
+            }
+          }
+        });
       }
     } catch (error) {
       console.error("Error fetching documents:", error);
@@ -68,7 +117,6 @@ export default function DokumenAdmin() {
   useEffect(() => {
     fetchDocuments();
     
-    // Auto-refresh pending documents every 5 seconds
     const interval = setInterval(() => {
         setDokumen(currentDocs => {
             const hasPending = currentDocs.some(d => d.status === 'pending');
@@ -118,7 +166,6 @@ export default function DokumenAdmin() {
     setIsLoading(true);
 
     try {
-      // Pass the raw file; the service handles FormData creation
       await adminService.uploadDocument(formData.file);
 
       setFormData({ file: null, nama: "" });
@@ -207,7 +254,16 @@ export default function DokumenAdmin() {
         <div className="status-cell">
           <Loader size={18} className="animate-spin text-blue-500" style={{marginRight: '8px'}} />
           <span className="status-text" style={{ color: "#3B82F6", fontWeight: 500 }}>
-            Proses AI...
+            Diproses...
+          </span>
+        </div>
+      );
+    } else if (status === 'failed') {
+      return (
+        <div className="status-cell">
+          <XCircle size={18} className="text-red-500" style={{marginRight: '8px', color: '#EF4444'}} />
+          <span className="status-text" style={{ color: "#EF4444", fontWeight: 500 }}>
+            Gagal
           </span>
         </div>
       );

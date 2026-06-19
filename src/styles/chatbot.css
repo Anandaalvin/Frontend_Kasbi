@@ -476,15 +476,32 @@
   padding: 20px 30px;
   background: white;
   border-top: 1px solid #eee;
-  align-items: flex-end;
+  align-items: flex-end; /* Keeps button aligned with bottom of textarea */
+  width: 100%; /* Follows parent width */
+  box-sizing: border-box;
 }
 
 .input-wrapper {
-  flex: 1;
+  flex: 1; /* This makes it take up all available space */
   position: relative;
+  min-width: 0; /* Critical for flex items to prevent overflowing */
 }
 
-.chat-textarea {
+/* Ensure the hint text doesn't overlap or hide on mobile */
+.input-hint {
+  position: absolute;
+  bottom: -22px;
+  left: 0;
+  font-size: 11px;
+  color: #888;
+  padding: 2px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.chat-input {
   width: 100%;
   min-height: 60px;
   max-height: 120px;
@@ -497,9 +514,10 @@
   resize: none;
   transition: all 0.3s ease;
   font-family: inherit;
+  box-sizing: border-box; /* ← add this */
 }
 
-.chat-textarea:focus {
+.chat-input:focus {
   outline: none;
   border-color: var(--primary-red);
   background: white;
@@ -515,7 +533,7 @@
   padding: 2px 10px;
 }
 
-.send-button {
+.send-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -531,14 +549,15 @@
   cursor: pointer;
   transition: all 0.3s ease;
   flex-shrink: 0;
+  white-space: nowrap; /* ← add this */
 }
 
-.send-button:hover:not(:disabled) {
+.send-btn:hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(200, 16, 46, 0.3);
 }
 
-.send-button:disabled {
+.send-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -600,4 +619,31 @@
   border-radius: 20px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
   z-index: 100;
+}
+
+
+@media (max-width: 768px) {
+  .chat-input-area {
+    padding: 15px; /* Reduce padding on mobile */
+    gap: 10px;
+  }
+
+  .send-btn {
+    padding: 0 20px; /* Smaller button padding */
+    height: 54px; /* Slightly shorter button */
+  }
+  
+  .send-btn span {
+    display: none; /* Hide the text "Kirim" to save space, show only icon */
+  }
+
+  .chat-input {
+    padding: 12px 15px;
+    font-size: 14px;
+  }
+
+  /* Hide the hint on very small screens to prevent clutter */
+  .input-hint {
+    display: none;
+  }
 }

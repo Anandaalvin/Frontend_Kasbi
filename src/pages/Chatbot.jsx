@@ -16,6 +16,10 @@ import {
   MessageSquare 
 } from "lucide-react";
 
+// --- NEW IMPORTS FOR MARKDOWN ---
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
 export default function Chatbot() {
   const location = useLocation();
   const isAdminChatbot = location.pathname.includes("/admin/chatbot");
@@ -102,21 +106,14 @@ export default function Chatbot() {
 
         if (historyData && historyData.length > 0) {
           const formattedHistory = historyData.map((chat, index) => {
-            // 1. Ambil string tanggal atau gunakan waktu sekarang jika null
             let safeDateString = chat.created_at || new Date().toISOString();
-
-            // 2. Ganti spasi dengan "T" untuk kompatibilitas ISO (jika server mengirim "2026-02-10 06:xx")
             safeDateString = safeDateString.replace(" ", "T");
 
-            // 3. PENTING: Jika tidak ada penanda zona waktu (Z atau +...), tambahkan "Z"
-            // Ini memberitahu browser bahwa waktu dari server adalah UTC, bukan waktu lokal.
             if (!safeDateString.endsWith("Z") && !/[+\-]\d{2}:?\d{2}/.test(safeDateString)) {
               safeDateString += "Z";
             }
 
             const dateObj = new Date(safeDateString);
-
-            // Format waktu ke jam:menit lokal (misal: UTC 06:12 -> WIB 13:12)
             const timeString = isNaN(dateObj.getTime()) 
               ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
               : dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -129,7 +126,6 @@ export default function Chatbot() {
             };
           });
 
-          // Keep the initial greeting, then append history
           setMessages((prev) => {
             const greeting = prev.find(m => m.id === "init-1");
             return greeting ? [greeting, ...formattedHistory] : formattedHistory;
@@ -137,7 +133,6 @@ export default function Chatbot() {
         }
       } catch (error) {
         console.error("Failed to load history:", error);
-        // If thread is not found (404), clear local storage so we start fresh
         if (error.response && error.response.status === 404) {
           localStorage.removeItem("chat_thread_id");
           setThreadId(null);
@@ -169,7 +164,6 @@ export default function Chatbot() {
       const result = await chatService.sendMessage(text, threadId);
       const data = result.data; 
 
-      // --- 3. SAVE THREAD ID TO LOCAL STORAGE ---
       if (data.thread_id) {
         setThreadId(data.thread_id);
         localStorage.setItem("chat_thread_id", data.thread_id);
@@ -213,7 +207,8 @@ export default function Chatbot() {
 
   const containerStyle = {
     display: 'flex',
-    height: isAdminChatbot ? 'calc(100vh - 140px)' : 'calc(100vh - 120px)',
+    // Change 140px to 180px to account for the top bar, footer, and padding
+    height: isAdminChatbot ? 'calc(100vh - 180px)' : 'calc(100vh - 120px)',
     background: 'linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%)',
     position: 'relative',
     overflow: 'hidden',
@@ -348,7 +343,14 @@ export default function Chatbot() {
             <div key={msg.id} className={`msg-row ${msg.sender === "user" ? "right" : "left"}`}>
               <div className={`msg-bubble ${msg.sender}`}>
                 <div className="msg-content">
-                  {msg.text.split('\n').map((line, i) => <p key={i}>{line}</p>)}
+                  {/* --- MARKDOWN RENDERER ADDED HERE --- */}
+                  {msg.sender === "bot" ? (
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      {msg.text}
+                    </ReactMarkdown>
+                  ) : (
+                    msg.text.split('\n').map((line, i) => <p key={i}>{line}</p>)
+                  )}
                 </div>
                 <div className="msg-footer">
                   <span className="msg-sender">{msg.sender === 'bot' ? '🤖 KASBI' : '👤 Anda'}</span>
@@ -390,27 +392,28 @@ export default function Chatbot() {
 
         {/* Input Area */}
         <div className="chat-input-area">
-          <div className="input-wrapper">
+            <div className="input-wrapper">
             <textarea
               ref={textareaRef}
               value={input}
-              placeholder="Tulis pertanyaan Anda tentang BPMP Papua..."
+              placeholder="Tulis pertanyaan Anda..."
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              rows="1"
-              className="chat-textarea"
+              rows="2"
+              className="chat-input"
+              aria-label="Input pesan untuk chatbot"
             />
             <div className="input-hint">
               Tekan <kbd>Enter</kbd> untuk mengirim • <kbd>Shift + Enter</kbd> untuk baris baru
             </div>
           </div>
-          <button 
-            onClick={() => sendMessage(input)} 
-            className="send-button"
+          <button
+            onClick={() => sendMessage(input)}
+            className="send-btn"
             disabled={!input.trim() || loading}
           >
             <Send size={20} />
-            <span className="send-text">Kirim</span>
+            <span>Kirim</span>
           </button>
         </div>
       </main>
